@@ -1,0 +1,8 @@
+site/
+__pycache__/
+forecast_*.html
+forecast_list.js
+forecast_records/app_key.txt
+forecast_records/krx_list.json
+forecast_records/us_list.json
+forecast_records/*.tmp

@@ -1,0 +1,8 @@
+finance-datareader
+scikit-learn
+pandas
+numpy
+scipy
+lightgbm
+holidays
+lxml
