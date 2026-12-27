@@ -10,6 +10,7 @@ import re
 import shutil
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -50,6 +51,22 @@ def share_downloads():
                     time.sleep(wait)
         return kept[key].copy()
     fdr.DataReader = reader
+
+
+def download_ahead(tickers):
+    """앞 종목을 계산하는 동안 다음 종목들의 주가와 수급을 미리 받는다. 수급 받기가 가장 오래 걸린다."""
+    original = sf.fetch_flow
+
+    def work(ticker):
+        price = fdr.DataReader(ticker, "2013-01-01")
+        return original(ticker, len(price) + 5)
+    pool = ThreadPoolExecutor(2)
+    waiting = {t: pool.submit(work, t) for t in tickers if sf.is_korean(t)}
+
+    def fetch_flow(code, count):
+        job = waiting.pop(code, None)
+        return job.result() if job else original(code, count)
+    sf.fetch_flow = fetch_flow
 
 
 def forecast(ticker):
@@ -139,6 +156,7 @@ def main():
         name = names.get(ticker) or app.name_of(ticker)
         sf.NAMES[ticker] = name
         todo = [ticker]
+    download_ahead(todo)
     failed = {}
     for i, ticker in enumerate(todo, 1):
         print(f"\n===== {i}/{len(todo)} {sf.NAMES.get(ticker, ticker)} ({ticker})", flush=True)
