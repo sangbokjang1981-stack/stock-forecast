@@ -611,7 +611,7 @@ def analyze(price, ext, flow, missing, korean, cost):
     tr = float(trend.iloc[-1])
     r60 = float(lc.iloc[-1] - lc.iloc[-61])
     state = "상승장" if tr > 0.03 and r60 > 0 else "하락장" if tr < -0.03 and r60 < 0 else "횡보장"
-    hist = price["Close"].tail(60)
+    hist = price["Close"].tail(251)
     return {
         "date": f"{price.index[-1]:%Y-%m-%d}", "close": close, "state": state, "stormy": now_stormy,
         "histDates": [f"{d:%Y-%m-%d}" for d in hist.index], "hist": [float(v) for v in hist],
@@ -739,9 +739,10 @@ main{max-width:980px;margin:auto;padding:32px 20px 56px}h1{font-size:24px;margin
 .tip{position:absolute;top:0;pointer-events:none;background:var(--card);border:1px solid var(--axis);border-radius:6px;padding:6px 10px;font-size:13px;white-space:nowrap;display:none}
 .legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--sub);margin:8px 0}
 table{border-collapse:collapse;width:100%;font-size:14px;margin-top:10px}th{color:var(--sub);font-weight:400;text-align:right}th,td{padding:7px 8px;border-bottom:1px solid var(--grid);text-align:right;font-variant-numeric:tabular-nums}
-th:first-child,td:first-child{text-align:left}ul{margin:8px 0 0;padding-left:20px}li{margin:4px 0}details{margin-top:14px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:14px}.pick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.pick button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}.scroll{overflow-x:auto}.scroll td,.scroll th{white-space:nowrap}select,button{font:inherit;font-size:14px;color:var(--ink);background:none;border:1px solid var(--axis);border-radius:6px;padding:5px 12px;cursor:pointer}.more>summary{padding:6px 2px;font-size:15px}summary{cursor:pointer;color:var(--sub);font-size:14px}
-@media(max-width:640px){.big{font-size:18px}.three{gap:8px}.two{gap:12px}.card{padding:16px}svg text{font-size:22px}}
+th:first-child,td:first-child{text-align:left}ul{margin:8px 0 0;padding-left:20px}li{margin:4px 0}details{margin-top:14px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:14px}.pick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.spans{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.spans button[aria-pressed=true],.pick button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}.scroll{overflow-x:auto}.scroll td,.scroll th{white-space:nowrap}select,button{font:inherit;font-size:14px;color:var(--ink);background:none;border:1px solid var(--axis);border-radius:6px;padding:5px 12px;cursor:pointer}.more>summary{padding:6px 2px;font-size:15px}summary{cursor:pointer;color:var(--sub);font-size:14px}
+@media(max-width:640px){.big{font-size:18px}.three{gap:8px}.two{gap:12px}.card{padding:16px}svg text{font-size:19px}}
 </style></head><body><main id="app"></main><script src="forecast_list.js" charset="utf-8"></script><script>
+const SPANS={"1달":21,"3달":63,"6달":126,"1년":250};
 const D=__DATA__,small=innerWidth<=640,n0=v=>D.korean?Math.round(v).toLocaleString("ko-KR"):v.toFixed(2),P=v=>D.korean?n0(v)+"원":"$"+n0(v);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ch=v=>{const r=(v/D.close-1)*100;return (r>0?"+":"")+r.toFixed(1)+"%"},sg=v=>(v>0?"+":"")+v.toFixed(1)+"%",md=d=>+d.slice(5,7)+"/"+ +d.slice(8);
@@ -753,6 +754,7 @@ app.innerHTML=`${menu.length>1?`<p style="margin-bottom:14px"><label>종목 <sel
 ${D.demo?'<div class="card warn"><b>가짜 데이터로 만든 예시 화면입니다.</b> 실제 종목의 결과가 아닙니다.</div>':""}
 <div class="card"><div class="pick" role="group" aria-label="볼 시나리오 고르기">${["전체","낙관","중립","비관"].map(n=>`<button type="button" data-n="${n}">${n}</button>`).join("")}</div>
 <div class="three">${[["낙관","up",D.high],["중립","mid",D.mid],["비관","down",D.low]].map(([n,c,v])=>`<div data-s="${n}"><p class="sub"><i class="key" style="background:var(--${c})"></i>${n} (${md(D.days[E])})</p><p class="big">${P(v[E])}</p><p>${ch(v[E])}</p></div>`).join("")}</div>
+<div class="spans" role="group" aria-label="지난 주가 기간">${Object.keys(SPANS).map(n=>`<button type="button" data-p="${n}">${n}</button>`).join("")}</div>
 <div class="chart" id="c1"></div>
 <div class="legend"><span>굵은 선: 시나리오별 예시 경로</span><span id="area">회색 영역: 비관선과 낙관선 사이</span></div>
 <p style="margin-top:6px"><button id="next" type="button">다른 예시 경로 보기</button> <span class="sub" id="which"></span></p>
@@ -777,8 +779,8 @@ ${later.length?`<p class="sub" style="margin-top:8px">그 뒤: ${later.map(e=>md
 <div class="card"><h2>최근 뉴스</h2>${D.news.length?`<ul>${D.news.map(a=>`<li><a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">${esc(a.title)}</a> <span class="sub">${esc(a.date)}</span></li>`).join("")}</ul>`:'<p>뉴스를 받지 못했습니다.</p>'}
 <p class="sub" style="margin-top:8px">참고용입니다. 과거 뉴스 자료가 없어 효과를 검증할 수 없으므로 예측에는 넣지 않았습니다.</p></div>
 <p class="sub" style="margin-top:18px">프로그램 매매, 대차잔고, 공매도, VKOSPI, 재무제표, 커뮤니티 반응은 들어 있지 않습니다. 학습용 도구이며 투자 권유가 아닙니다.</p></details>`;
-const W=900;
-function draw(box,o){const F=small?22:13,H=small?560:o.h,L=small?100:74,R=o.right,T=o.top,B=small?40:32,n=o.dates.length,all=[...o.series.flatMap(s=>s.v.filter(v=>v!=null)),...(o.more||[])];
+const W=small?520:900;
+function draw(box,o){const F=small?19:13,H=small?480:o.h,L=small?102:74,R=o.right,T=o.top,B=small?40:32,n=o.dates.length,all=[...o.series.flatMap(s=>s.v.filter(v=>v!=null)),...(o.more||[])];
 let a=Math.min(...all),b=Math.max(...all);const raw=(b-a)/(small?4:5),m=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(x=>x*m).find(x=>x>=raw);a=Math.floor((a-raw*.2)/st)*st;b=Math.ceil((b+raw*.2)/st)*st;
 const x=i=>L+i*(W-L-R)/(n-1),y=v=>H-B-(v-a)*(H-T-B)/(b-a);let s="";
 for(let v=a;v<=b+st/9;v+=st)s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L-8}" y="${y(v)+F/3}" text-anchor="end">${n0(v)}</text>`;
@@ -790,15 +792,17 @@ const g=box.firstChild,t=box.lastChild,h=g.querySelector(".h");
 g.onpointermove=e=>{const q=g.getBoundingClientRect(),i=Math.max(0,Math.min(n-1,Math.round(((e.clientX-q.left)*W/q.width-L)/(W-L-R)*(n-1))));h.setAttribute("x1",x(i));h.setAttribute("x2",x(i));h.setAttribute("visibility","visible");
 const ev=D.events.filter(z=>z.date===o.dates[i]&&o.events);t.style.display="block";t.innerHTML=o.dates[i]+o.series.filter(r=>r.v[i]!=null&&!(r.join&&i===r.join)).map(r=>`<br>${r.n} <b>${P(r.v[i])}</b>`).join("")+ev.map(z=>"<br>"+esc(z.name)).join("");
 const p=x(i)*q.width/W;t.style.left=(p>q.width/2?p-t.offsetWidth-10:p+10)+"px"};g.onpointerleave=()=>{t.style.display="none";h.setAttribute("visibility","hidden")}}
-const N=D.hist.length,pad=Array(N-1).fill(null),dates=[...D.histDates,...D.days];
+let span="3달";try{const v=localStorage.getItem("span");if(SPANS[v])span=v}catch(e){}
+let N,pad,dates,past;const cut=()=>{past=D.hist.slice(-SPANS[span]-1);N=past.length;pad=Array(N-1).fill(null);dates=[...D.histDates.slice(-N),...D.days];document.querySelectorAll(".spans button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.p===span))};
 let only="전체";try{only=localStorage.getItem("scenario")||only}catch(e){}if(!["전체","낙관","중립","비관"].includes(only))only="전체";
-const on=n=>only==="전체"||only===n;let redraw=()=>{};let cur=0;const np=Math.min(...D.paths.map(p=>p.length));const main=()=>{which.textContent=`${cur+1} / ${np}`;draw(c1,{events:1,more:[...D.paths.flat(2),...D.low,...D.high],h:430,right:small?150:112,top:small?96:68,dates,tick:N-1,label:"최근 주가와 앞으로의 중립 시나리오",
-series:[["낙관","up",2],["중립","mid",1],["비관","down",0]].filter(a=>on(a[0])).map(([n,c,j])=>({n:n+" 예시",c,w:2,v:[...pad,D.close,...D.paths[j][cur]],join:N-1})).concat([{n:"종가",c:"ink",w:2,v:[...D.hist,...D.mid.map(()=>null)]}]),
+const on=n=>only==="전체"||only===n;let redraw=()=>{};let cur=0;const np=Math.min(...D.paths.map(p=>p.length));const main=()=>{cut();which.textContent=`${cur+1} / ${np}`;draw(c1,{events:1,year:SPANS[span]>100,more:[...D.paths.flat(2),...D.low,...D.high],h:430,right:small?14:112,top:small?96:68,dates,tick:N-1,label:"최근 주가와 앞으로의 중립 시나리오",
+series:[["낙관","up",2],["중립","mid",1],["비관","down",0]].filter(a=>on(a[0])).map(([n,c,j])=>({n:n+" 예시",c,w:2,v:[...pad,D.close,...D.paths[j][cur]],join:N-1})).concat([{n:"종가",c:"ink",w:2,v:[...past,...D.mid.map(()=>null)]}]),
 extra:(x,y,bot,top,F)=>{const e=dates.length-1;
 const pts=a=>[D.close,...a].map((v,i)=>x(N-1+i)+","+y(v));let s=(only==="전체"?`<polygon points="${pts(D.high).concat(pts(D.low).reverse()).join(" ")}" fill="var(--band)"/>`:"")+`<line x1="${x(N-1)}" x2="${x(N-1)}" y1="${top}" y2="${bot}" stroke="var(--axis)"/><text x="${x(N-1)-6}" y="${top+F-4}" text-anchor="end">예측 시작</text>`;
 const by={};ins.forEach(v=>(by[v.date]=by[v.date]||[]).push(v.name.replace(/\s*\(.*\)/,"")));
 Object.entries(by).forEach(([d,names],q)=>{const i=dates.findIndex(t=>t>=d);if(i<0)return;s+=`<line x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${bot}" stroke="var(--sub)" stroke-dasharray="3 4"/><text x="${x(i)}" y="${top-8-(q%3)*(F+5)}" text-anchor="middle">${esc(small?md(d):names.join(", "))}</text>`});
-return s+[["낙관",D.high[E]],["중립",D.mid[E]],["비관",D.low[E]]].filter(a=>on(a[0])).map(([t,v])=>`<text x="${x(e)+10}" y="${y(v)-2}">${t}</text><text class="v" x="${x(e)+10}" y="${y(v)+F+1}">${P(v)}</text>`).join("")}});};
+return small?s:s+[["낙관",D.high[E]],["중립",D.mid[E]],["비관",D.low[E]]].filter(a=>on(a[0])).map(([t,v])=>`<text x="${x(e)+10}" y="${y(v)-2}">${t}</text><text class="v" x="${x(e)+10}" y="${y(v)+F+1}">${P(v)}</text>`).join("")}});};
+document.querySelectorAll(".spans button").forEach(b=>b.onclick=()=>{span=b.dataset.p;try{localStorage.setItem("span",span)}catch(e){}main()});
 const choose=n=>{only=n;try{localStorage.setItem("scenario",n)}catch(e){}
 document.querySelectorAll(".pick button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.n===n));document.querySelectorAll("[data-s]").forEach(b=>b.hidden=!on(b.dataset.s));area.hidden=n!=="전체";main();redraw()};
 document.querySelectorAll(".pick button").forEach(b=>b.onclick=()=>choose(b.dataset.n));choose(only);next.onclick=()=>{cur=(cur+1)%np;main()};
