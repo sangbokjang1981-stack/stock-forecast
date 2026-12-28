@@ -141,7 +141,7 @@ def stock(ticker):
     records = sf.load_records(path)
     fill_paths(ticker, path, records)
     first = min([pd.Timestamp(r["date"]) for r in records], default=pd.Timestamp.now())
-    since = f"{first - pd.Timedelta(days=130):%Y-%m-%d}"
+    since = f"{first - pd.Timedelta(days=400):%Y-%m-%d}"
     close, live = get_close(ticker, since)
     return {"t": ticker, "name": name_of(ticker), "korean": sf.is_korean(ticker), "live": live,
             "dates": [f"{d:%Y-%m-%d}" for d in close.index], "close": [float(v) for v in close],
@@ -323,8 +323,9 @@ button,select{font:inherit;font-size:15px;color:var(--ink);background:var(--card
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const get=async(u,o)=>{let r;try{r=await fetch(u,o)}catch(e){throw Error("컴퓨터의 앱에 연결되지 않습니다. 앱이 켜져 있는지 확인해 주세요.")}const d=await r.json().catch(()=>({error:"다시 접속해 주세요"}));if(!r.ok)throw Error(d.error);return d};
 const md=d=>+d.slice(5,7)+"/"+ +d.slice(8),sg=v=>(v>0?"+":"")+v.toFixed(1)+"%";
-let S=null,only="전체",picked=0,shape=0,seq=0,timer=0,busy=null;
+let S=null,only="전체",picked=0,shape=0,span="3달",seq=0,timer=0,busy=null;
 const n0=v=>S.korean?Math.round(v).toLocaleString("ko-KR"):v.toFixed(2),P=v=>S.korean?n0(v)+"원":"$"+n0(v),on=n=>only==="전체"||only===n;
+const SPANS={"1달":21,"3달":63,"6달":126,"1년":250};try{const v=localStorage.getItem("span");if(SPANS[v])span=v}catch(e){}
 const go=t=>{location.hash=t?encodeURIComponent(t):""};
 const items=(box,a,empty)=>{box.innerHTML=a.length?a.map((z,i)=>`<button type="button" data-i="${i}"><span>${esc(z.name)}</span><span class="sub">${esc(z.t)}${z.last?` · ${md(z.last)} 예측`:""}</span></button>`).join(""):`<p class="sub" style="padding:12px 14px;margin:0">${empty}</p>`;box.querySelectorAll("button").forEach(b=>b.onclick=()=>{$("found").hidden=true;$("q").value="";$("q").blur();go(a[b.dataset.i].t)})};
 $("q").oninput=()=>{clearTimeout(timer);const v=$("q").value.trim(),k=++seq;if(!v){$("found").hidden=true;return}timer=setTimeout(async()=>{try{const a=await get("/api/search?q="+encodeURIComponent(v));if(k===seq){items($("found"),a,"찾는 종목이 없습니다. 종목코드로 검색해 보세요.");$("found").hidden=false}}catch(e){if(k===seq){$("found").innerHTML=`<p style="padding:12px 14px;margin:0">${esc(e.message)}</p>`;$("found").hidden=false}}},200)};
@@ -342,12 +343,14 @@ $("view").innerHTML=`<p style="margin-top:20px"><button type="button" onclick="g
 <div class="box">${r?`<h2 style="margin:0">실제 주가와 내 예측</h2><div class="row">${["전체","낙관","중립","비관"].map(x=>`<button type="button" class="sc" aria-pressed="${x===only}">${x}</button>`).join("")}</div>
 <label class="sub">비교할 예측 <select id="pick">${R.map((z,i)=>`<option value="${i}"${i===picked?" selected":""}>${z.date} 기준 (${z.n}/${z.h}일 지남)</option>`).join("")}</select></label>
 <p>${r.n?`${r.n}거래일이 지난 지금, 실제 주가는 중립선보다 <b>${sg(r.err)}</b>이고 비관과 낙관 사이 <b>${r.inside?"안에 있습니다":"밖에 있습니다"}</b>.`:"아직 비교할 실제 주가가 없습니다. 다음 거래일 장이 끝나면 검은 선이 예측 위에 이어집니다."}</p>`:`<h2 style="margin:0">최근 실제 주가</h2><p class="sub">아직 이 종목의 예측이 없습니다. 위 버튼을 누르면 예측을 만들고, 그때부터 실제 주가와 비교합니다. 보통 1분 안팎 걸립니다.</p>`}
+<div class="row" role="group" aria-label="지난 주가 기간">${Object.keys(SPANS).map(x=>`<button type="button" class="sp" aria-pressed="${x===span}">${x}</button>`).join("")}</div>
 <div class="legend"><span><i class="key" style="background:var(--ink)"></i>실제 주가</span>${r?[["낙관","up"],["중립","mid"],["비관","down"]].filter(a=>on(a[0])).map(([a,c])=>`<span><i class="key" style="background:var(--${c})"></i>${a}</span>`).join("")+(r.paths?"<span>점선: 기준선</span>":""):""}</div><div class="chart" id="c"></div>
 ${r&&r.paths?`<p><button id="shape" type="button">다른 모양 보기</button> <span class="sub">${shape+1} / ${r.paths[0].length}</span></p><p class="sub">흔들리는 선은 과거에 실제로 나온 움직임을 입힌 <b>예시</b>입니다. 어느 날 오르고 내릴지를 맞힌 것이 아니므로, 맞았는지는 점선과 회색 범위로 계산합니다.</p>`:""}</div>
 ${A.length?`<h2>지금까지의 예측 성적</h2><p>비교한 예측 ${A.length}개 중 <b>${A.filter(z=>z.inside).length}개</b>가 지금 범위 안에 있습니다. 평균 오차는 중립선 ${avg(A,"err")}%, "가격 그대로"라고만 했을 때 ${avg(A,"flat")}%입니다.</p>${A.filter(z=>z.n===z.h).length<20?'<p class="sub">끝난 예측이 적어 아직 잘 맞는지 판단하기는 이릅니다. 목표는 10개 중 8개가 범위 안에서 끝나는 것입니다.</p>':""}
 <div class="box scroll"><table><thead><tr><th>예측일</th><th>지난 날</th><th>중립</th><th>실제</th><th>차이</th><th>범위</th></tr></thead><tbody>${A.map(z=>`<tr><td>${md(z.date)}</td><td>${z.n}/${z.h}</td><td>${n0(z.mid[z.n-1])}</td><td><b>${n0(z.real[z.n-1])}</b></td><td>${sg(z.err)}</td><td>${z.inside?"안":"벗어남"}</td></tr>`).join("")}</tbody></table></div>`:""}
 <p class="sub" style="margin-top:16px">선은 가격을 맞히는 것이 아니라 예상 범위입니다. 학습용이며 투자 권유가 아닙니다.</p>`;
 document.querySelectorAll(".sc").forEach(b=>b.onclick=()=>{only=b.textContent;render();watch()});if($("pick"))$("pick").onchange=e=>{picked=+e.target.value;render();watch()};
+document.querySelectorAll(".sp").forEach(b=>b.onclick=()=>{span=b.textContent;try{localStorage.setItem("span",span)}catch(e){}render();watch()});
 if($("shape"))$("shape").onclick=()=>{shape=(shape+1)%r.paths[0].length;render();watch()};
 $("make").onclick=async()=>{$("make").disabled=true;try{const d=await get("/api/forecast?t="+encodeURIComponent(S.t),{method:"POST",headers:{"X-App":"1"}});if(!d.started)$("job").textContent="다른 종목을 예측하는 중입니다. 끝난 뒤 다시 눌러 주세요.";busy=d.started?S.t:null;if(busy)watch();else $("make").disabled=false}catch(e){$("job").textContent=e.message;$("make").disabled=false}};draw(r)}
 const avg=(a,k)=>(a.reduce((p,z)=>p+Math.abs(z[k]),0)/a.length).toFixed(1);
@@ -355,12 +358,12 @@ async function watch(){clearTimeout(watch.t);const mine=S&&S.t;if(!mine)return;l
 if(j.state==="running"){busy=mine;$("make").disabled=true;$("job").textContent="예측을 만들고 있습니다. "+(j.step||"");watch.t=setTimeout(watch,1500)}
 else if(busy===mine){busy=null;if(j.state==="done")load(mine);else{$("make").disabled=false;$("job").textContent="예측을 만들지 못했습니다: "+j.step}}}
 function draw(r){const box=$("c"),W=Math.max(300,box.clientWidth),H=W<500?300:360,L=S.korean&&Math.max(...S.close)>=1e6?70:58,R=12,T=14,B=26;
-let b=r?S.dates.indexOf(r.date):S.close.length-1;const a0=Math.max(0,b-(W<500?25:45)),end=r?b+r.h:b,past=S.dates.slice(a0,b+1),dates=r?[...past,...r.days]:past,k=past.length-1;
+let b=r?S.dates.indexOf(r.date):S.close.length-1;const a0=Math.max(0,b-SPANS[span]),end=r?b+r.h:b,past=S.dates.slice(a0,b+1),dates=r?[...past,...r.days]:past,k=past.length-1;
 const real=S.close.slice(a0,Math.min(S.close.length,end+1)),lines=r?[["낙관","up",r.high,2],["중립","mid",r.mid,1],["비관","down",r.low,0]].filter(z=>on(z[0])).map(z=>[...z.slice(0,3),r.paths&&r.paths[z[3]][shape]]):[],wild=r&&r.paths?r.paths.flat(2):[];
 let lo=Math.min(...real,...wild,...(r?r.low:[])),hi=Math.max(...real,...wild,...(r?r.high:[]));const raw=(hi-lo||hi*.02)/4,m=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(x=>x*m).find(x=>x>=raw);lo=Math.floor((lo-raw*.15)/st)*st;hi=Math.ceil((hi+raw*.15)/st)*st;
 const n=dates.length,x=i=>L+i*(W-L-R)/(n-1),y=v=>H-B-(v-lo)*(H-T-B)/(hi-lo),line=(v,o,c,w,d)=>`<path d="${v.map((q,i)=>(i?"L":"M")+x(i+o).toFixed(1)+" "+y(q).toFixed(1)).join("")}" fill="none" stroke="var(--${c})" stroke-width="${w}"${d?' stroke-dasharray="4 4"':""} stroke-linejoin="round"/>`;let s="";
 for(let v=lo;v<=hi+st/9;v+=st)s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${n0(v)}</text>`;
-const every=Math.ceil(n/(W<500?4:7));for(let i=k%every;i<n;i+=every)s+=`<text x="${Math.min(x(i),W-18)}" y="${H-6}" text-anchor="middle">${md(dates[i])}</text>`;
+const every=Math.ceil(n/(W<500?4:7));for(let i=k%every;i<n;i+=every)s+=`<text x="${Math.min(x(i),W-18)}" y="${H-6}" text-anchor="middle">${SPANS[span]>100?dates[i].slice(2,7).replace("-","."):md(dates[i])}</text>`;
 if(r){const f=v=>[r.close,...v],p=(v,d)=>f(v).map((q,i)=>x(k+i)+","+y(q));if(only==="전체")s+=`<polygon points="${p(r.high).concat(p(r.low).reverse()).join(" ")}" fill="var(--band)"/>`;s+=`<line x1="${x(k)}" x2="${x(k)}" y1="${T}" y2="${H-B}" stroke="var(--axis)"/><text x="${x(k)-5}" y="${T+8}" text-anchor="end">예측한 날</text>`+lines.map(z=>z[3]?line(f(z[2]),k,z[1],1,1)+line(f(z[3]),k,z[1],2):line(f(z[2]),k,z[1],2)).join("")}
 s+=line(real,0,"ink",2.5);box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="실제 주가와 예측 비교">${s}<line class="h" y1="${T}" y2="${H-B}" stroke="var(--sub)" visibility="hidden"/></svg><div class="tip" hidden></div>`;
 const g=box.firstChild,t=box.lastChild,h=g.querySelector(".h");g.onpointermove=g.onpointerdown=e=>{const q=g.getBoundingClientRect(),i=Math.max(0,Math.min(n-1,Math.round((e.clientX-q.left-L)/(W-L-R)*(n-1))));h.setAttribute("x1",x(i));h.setAttribute("x2",x(i));h.setAttribute("visibility","visible");t.hidden=false;
