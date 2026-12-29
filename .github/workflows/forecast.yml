@@ -3,6 +3,7 @@ name: 주가 예측
 on:
   schedule:
     - cron: "37 7 * * 1-5" # 한국 시간 평일 오후 4시 37분
+    - cron: "13 11 * * 1-5" # 오후 8시 13분. 애프터마켓이 끝난 뒤의 가격으로 다시 맞춘다
   workflow_dispatch:
     inputs:
       add:

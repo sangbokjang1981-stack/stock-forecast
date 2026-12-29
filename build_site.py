@@ -124,7 +124,7 @@ if(q.pathname.endsWith("/api/stock"))return read(v("t").replace(/[^0-9A-Za-z]/g,
 return{state:"idle"}};""" + page[end:]
     phone = page.index("<h2>휴대폰으로 보기</h2>")
     page = page[:phone] + f"""<p class="sub" id="when"></p><h2>종목 추가</h2><div class="box"><p>목록에 없는 종목은 GitHub에 로그인한 뒤 <a href="{ADD_URL}">실행 화면</a>에서 <b>Run workflow</b>를 누르고 회사 이름이나 종목코드를 입력하세요. 몇 분 뒤 여기에 나옵니다.</p></div>
-<p class="sub">평일 오후에 하루 한 번 갱신됩니다. 학습용이며 투자 권유가 아닙니다.</p></section>""" + page[page.index("</section>", phone) + len("</section>"):]
+<p class="sub">평일 오후 5시 반쯤과 밤 9시쯤, 하루 두 번 갱신됩니다. 학습용이며 투자 권유가 아닙니다.</p></section>""" + page[page.index("</section>", phone) + len("</section>"):]
     a = page.index('$("phone").onclick=')
     page = page[:a] + page[page.index("\n", a) + 1:]
     swap('<title>', '<meta name="robots" content="noindex"><title>')
