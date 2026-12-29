@@ -41,7 +41,7 @@ def share_downloads():
     def reader(symbol, *args, **kw):
         key = (symbol, args, tuple(kw.items()))
         if key not in kept:
-            for wait in (5, 20, None):
+            for wait in (5, None):
                 try:
                     kept[key] = original(symbol, *args, **kw)
                     break
@@ -65,8 +65,31 @@ def download_ahead(tickers):
 
     def fetch_flow(code, count):
         job = waiting.pop(code, None)
-        return job.result() if job else original(code, count)
+        try:
+            if job:
+                return job.result()
+        except Exception:
+            pass                             # 미리 받기에 실패했으면 지금 다시 받는다
+        return original(code, count)
     sf.fetch_flow = fetch_flow
+
+
+probe = fdr.DataReader               # 받은 것을 다시 쓰지 않고 매번 새로 받는 원래 기능
+
+
+def wait_for_prices(minutes=40):
+    """주가 서버가 응답하지 않으면 돌아올 때까지 잠시 기다린다."""
+    end = time.time() + minutes * 60
+    while True:
+        try:
+            probe("005930", f"{datetime.now() - timedelta(days=10):%Y-%m-%d}")
+            return
+        except Exception as e:
+            if time.time() > end:
+                print("주가 서버가 계속 응답하지 않아 그대로 진행합니다.", flush=True)
+                return
+            print(f"주가 서버를 기다리는 중 ({type(e).__name__})", flush=True)
+            time.sleep(60)
 
 
 def forecast(ticker):
@@ -156,6 +179,7 @@ def main():
         name = names.get(ticker) or app.name_of(ticker)
         sf.NAMES[ticker] = name
         todo = [ticker]
+    wait_for_prices()
     download_ahead(todo)
     failed = {}
     for i, ticker in enumerate(todo, 1):
@@ -164,6 +188,16 @@ def main():
         if reason:
             failed[ticker] = reason
             print(f"건너뜀: {reason}")
+    again = [t for t, reason in failed.items() if "부족" not in reason]
+    if again:
+        print(f"\n받지 못한 {len(again)}개 종목을 한 번 더 시도합니다.")
+        wait_for_prices()
+        for ticker in again:
+            reason = forecast(ticker)
+            if reason:
+                failed[ticker] = reason
+            else:
+                del failed[ticker]
     if wanted and not failed and ticker not in names:
         with LIST.open("a", encoding="utf-8") as f:
             f.write(f"{ticker} {name}\n")
